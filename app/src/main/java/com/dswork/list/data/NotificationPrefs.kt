@@ -38,6 +38,10 @@ class NotificationPrefs(context: Context) {
     var updateNotifyEnabled by mutableStateOf(prefs.getBoolean(KEY_UPDATE_NOTIFY, true))
         private set
 
+    /** 是否已经点过「不再提示」（自启动/通知权限引导）。 */
+    var guideDismissed by mutableStateOf(prefs.getBoolean(KEY_GUIDE_DISMISSED, false))
+        private set
+
     /** 当前开启的提前量（毫秒）。 */
     val enabledOffsets: List<Long>
         get() = buildList {
@@ -76,6 +80,11 @@ class NotificationPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_UPDATE_NOTIFY, value).apply()
     }
 
+    fun updateGuideDismissed(value: Boolean) {
+        guideDismissed = value
+        prefs.edit().putBoolean(KEY_GUIDE_DISMISSED, value).apply()
+    }
+
     companion object {
         const val HOUR_MS = 60L * 60 * 1000
         const val MINUTE_MS = 60L * 1000
@@ -93,5 +102,6 @@ class NotificationPrefs(context: Context) {
         private const val KEY_CUSTOM_ENABLED = "custom_enabled"
         private const val KEY_CUSTOM_HOURS = "custom_hours"
         private const val KEY_UPDATE_NOTIFY = "update_notify"
+        private const val KEY_GUIDE_DISMISSED = "guide_dismissed"
     }
 }

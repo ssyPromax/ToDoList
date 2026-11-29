@@ -44,6 +44,7 @@ fun NotificationSettingsDialog(
     prefs: NotificationPrefs,
     onDismiss: () -> Unit,
     onChanged: () -> Unit,
+    onOpenGuide: () -> Unit,
 ) {
     val palette = LocalListPalette.current
     val context = LocalContext.current
@@ -56,6 +57,7 @@ fun NotificationSettingsDialog(
         if (granted) {
             prefs.updateEnabled(true)
             onChanged()
+            onOpenGuide()
         } else {
             permissionDenied = true
         }
@@ -78,6 +80,7 @@ fun NotificationSettingsDialog(
         } else {
             prefs.updateEnabled(true)
             onChanged()
+            onOpenGuide()
         }
     }
 
@@ -154,6 +157,25 @@ fun NotificationSettingsDialog(
                         subtitle = "每天自动检查一次 GitHub Release",
                         checked = prefs.updateNotifyEnabled,
                         onCheckedChange = { prefs.updateUpdateNotify(it) },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenGuide() }
+                        .padding(vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "自启动与通知权限",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.accent,
+                    )
+                    Text(
+                        text = "收不到提醒时点这里：开启自启动、允许后台运行、检查通知权限",
+                        fontSize = 11.5.sp,
+                        color = palette.textSecondary,
                     )
                 }
                 if (permissionDenied) {

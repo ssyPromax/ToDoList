@@ -1,5 +1,10 @@
 package com.dswork.list.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import com.dswork.list.R
 import com.dswork.list.data.NotificationPrefs
 import com.dswork.list.data.Todo
@@ -69,6 +75,7 @@ import com.dswork.list.data.dateCn
 import com.dswork.list.data.relativeLabel
 import com.dswork.list.data.weekdayCn
 import com.dswork.list.notify.NotificationScheduler
+import com.dswork.list.notify.RomSettings
 import com.dswork.list.ui.theme.LocalListPalette
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -92,6 +99,34 @@ fun HomeScreen(
     var editing by remember { mutableStateOf<Todo?>(null) }
     var aboutOpen by remember { mutableStateOf(false) }
     var notifyOpen by remember { mutableStateOf(false) }
+    var guideOpen by remember { mutableStateOf(false) }
+    var notificationsGranted by remember { mutableStateOf(RomSettings.notificationsEnabled(context)) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        notificationsGranted = RomSettings.notificationsEnabled(context)
+    }
+
+    fun requestNotificationPermission() {
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            RomSettings.openNotificationSettings(context)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        notificationsGranted = RomSettings.notificationsEnabled(context)
+        if (notifications.enabled && !notifications.guideDismissed && !notificationsGranted) {
+            guideOpen = true
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -246,6 +281,25 @@ fun HomeScreen(
             onDismiss = { notifyOpen = false },
             onChanged = {
                 NotificationScheduler.sync(context, store.items, notifications)
+            },
+            onOpenGuide = {
+                notificationsGranted = RomSettings.notificationsEnabled(context)
+                guideOpen = true
+            },
+        )
+    }
+
+    if (guideOpen) {
+        PermissionGuideDialog(
+            notificationsGranted = notificationsGranted,
+            onRequestNotifications = { requestNotificationPermission() },
+            onOpenAutoStart = {
+                RomSettings.openAutoStartSettings(context)
+            },
+            onDismiss = { guideOpen = false },
+            onDismissForever = {
+                notifications.updateGuideDismissed(true)
+                guideOpen = false
             },
         )
     }
