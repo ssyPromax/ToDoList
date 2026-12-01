@@ -144,8 +144,9 @@ fun HomeScreen(
             )
 
             val dayTodos = store.itemsFor(selectedDay)
-            val weekUnfinished = store.items
-                .filter { !it.done && it.date in days }
+            // 未完成汇总：所有日期（含日历里添加的任意日期），不限今天起 7 天
+            val allUnfinished = store.items
+                .filter { !it.done }
                 .sortedWith(compareBy({ it.date }, { it.minutes }, { it.id }))
 
             val dayStripState = rememberLazyListState()
@@ -216,18 +217,18 @@ fun HomeScreen(
 
                 item(key = "unfinished-header") {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        UnfinishedHeader(count = weekUnfinished.size)
+                        UnfinishedHeader(count = allUnfinished.size)
                     }
                 }
 
-                if (weekUnfinished.isEmpty()) {
+                if (allUnfinished.isEmpty()) {
                     item(key = "unfinished-empty") {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                             UnfinishedEmpty()
                         }
                     }
                 } else {
-                    items(weekUnfinished, key = { "unfinished-${it.id}" }) { todo ->
+                    items(allUnfinished, key = { "unfinished-${it.id}" }) { todo ->
                         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                             TodoRow(
                                 todo = todo,
@@ -249,7 +250,7 @@ fun HomeScreen(
     if (editorOpen) {
         TodoEditorDialog(
             editing = editing,
-            date = selectedDay,
+            date = editing?.date ?: selectedDay,
             onDismiss = { editorOpen = false },
             onSave = { title, minutes ->
                 val current = editing
@@ -736,7 +737,7 @@ private fun UnfinishedHeader(count: Int) {
 private fun UnfinishedEmpty() {
     val palette = LocalListPalette.current
     Text(
-        text = "这几天没有未完成的事项",
+        text = "还没有未完成的事项（任何日期都会显示在这里）",
         fontSize = 13.sp,
         color = palette.textSecondary,
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),

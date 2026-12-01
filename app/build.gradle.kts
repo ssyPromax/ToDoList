@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -37,8 +37,8 @@ android {
         applicationId = "com.dswork.list"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.6.0"
+        versionCode = 13
+        versionName = "1.6.1"
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
     }
 
@@ -78,3 +78,4 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
