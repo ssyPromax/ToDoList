@@ -164,7 +164,7 @@ object ApkUpdater {
             ?.map { it.toCharsString() }?.toSet()
         val newSigs = archive.signatures?.map { it.toCharsString() }?.toSet()
         if (currentSigs == null || newSigs == null || currentSigs != newSigs) {
-            return "签名校验不通过，已阻止安装"
+            return "旧版是测试签名，与新版签名不同，无法直接覆盖：请卸载旧版后重装（本地数据会清空）"
         }
         return null
     }

@@ -132,11 +132,16 @@ fun NotificationSettingsDialog(
                             onChanged()
                         },
                     )
+                    val customReady = prefs.customHoursSet
                     SettingSwitchRow(
-                        title = "提前 ${prefs.customHours} 小时",
-                        subtitle = "点按自定义提前的小时数（1–24）",
-                        checked = prefs.customEnabled,
-                        enabled = prefs.enabled,
+                        title = if (customReady) "提前 ${prefs.customHours} 小时" else "自定义时间",
+                        subtitle = if (customReady) {
+                            "点按自定义提前的小时数（1–24）"
+                        } else {
+                            "默认不提醒，点按设置提前的小时数（1–24）"
+                        },
+                        checked = customReady && prefs.customEnabled,
+                        enabled = prefs.enabled && customReady,
                         onCheckedChange = {
                             prefs.updateCustomEnabled(it)
                             onChanged()

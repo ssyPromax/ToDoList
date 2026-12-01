@@ -30,8 +30,14 @@ class NotificationPrefs(context: Context) {
     )
         private set
 
-    /** 自定义提前量那条提醒是否开启。 */
-    var customEnabled by mutableStateOf(prefs.getBoolean(KEY_CUSTOM_ENABLED, true))
+    /** 用户是否设置过自定义提前量；没设置时显示「自定义时间」且不提醒。 */
+    var customHoursSet by mutableStateOf(prefs.contains(KEY_CUSTOM_HOURS))
+        private set
+
+    /** 自定义提前量那条提醒是否开启（没设置过小时数时始终视为关闭）。 */
+    var customEnabled by mutableStateOf(
+        prefs.getBoolean(KEY_CUSTOM_ENABLED, false) && prefs.contains(KEY_CUSTOM_HOURS)
+    )
         private set
 
     /** 发现新版本时是否推送通知（与待办提醒总开关相互独立）。 */
@@ -47,7 +53,7 @@ class NotificationPrefs(context: Context) {
         get() = buildList {
             if (before24h) add(HOURS_24)
             if (before30m) add(MINUTES_30)
-            if (customEnabled) add(customHours * HOUR_MS)
+            if (customEnabled && customHoursSet) add(customHours * HOUR_MS)
         }
 
     fun updateEnabled(value: Boolean) {
@@ -72,7 +78,12 @@ class NotificationPrefs(context: Context) {
 
     fun updateCustomHours(hours: Int) {
         customHours = hours.coerceIn(MIN_CUSTOM_HOURS, MAX_CUSTOM_HOURS)
-        prefs.edit().putInt(KEY_CUSTOM_HOURS, customHours).apply()
+        customHoursSet = true
+        customEnabled = true
+        prefs.edit()
+            .putInt(KEY_CUSTOM_HOURS, customHours)
+            .putBoolean(KEY_CUSTOM_ENABLED, true)
+            .apply()
     }
 
     fun updateUpdateNotify(value: Boolean) {

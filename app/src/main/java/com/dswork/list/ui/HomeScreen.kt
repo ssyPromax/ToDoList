@@ -87,6 +87,7 @@ fun HomeScreen(
     dark: Boolean,
     onToggleTheme: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
     val palette = LocalListPalette.current
     val context = LocalContext.current
@@ -173,6 +174,9 @@ fun HomeScreen(
                                 todos = store.itemsFor(day),
                                 onClick = { selectedEpochDay = day.toEpochDay() },
                             )
+                        }
+                        item(key = "calendar-entry") {
+                            CalendarEntryCard(onClick = onOpenCalendar)
                         }
                     }
                 }
@@ -559,7 +563,61 @@ private fun SectionHeader(
 }
 
 @Composable
-private fun TodoRow(todo: Todo, onToggle: () -> Unit, onClick: () -> Unit) {
+private fun CalendarEntryCard(onClick: () -> Unit) {
+    val palette = LocalListPalette.current
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = palette.card,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.width(96.dp).height(130.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "日历",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    painter = painterResource(R.drawable.ic_calendar),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = "任意日期",
+                fontSize = 10.5.sp,
+                color = palette.textSecondary,
+                maxLines = 1,
+            )
+            Spacer(
+                Modifier
+                    .padding(vertical = 7.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(palette.border)
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "选日期加计划",
+                fontSize = 10.sp,
+                color = palette.accent,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun TodoRow(todo: Todo, onToggle: () -> Unit, onClick: () -> Unit) {
     val palette = LocalListPalette.current
     Surface(
         onClick = onClick,
@@ -686,7 +744,7 @@ private fun UnfinishedEmpty() {
 }
 
 @Composable
-private fun TodoEditorDialog(
+internal fun TodoEditorDialog(
     editing: Todo?,
     date: LocalDate,
     onDismiss: () -> Unit,

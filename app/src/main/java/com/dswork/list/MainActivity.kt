@@ -19,6 +19,7 @@ import com.dswork.list.data.NotificationPrefs
 import com.dswork.list.data.TodoStore
 import com.dswork.list.notify.NotificationScheduler
 import com.dswork.list.notify.UpdateNotifier
+import com.dswork.list.ui.CalendarScreen
 import com.dswork.list.ui.HistoryScreen
 import com.dswork.list.ui.HomeScreen
 import com.dswork.list.ui.UpdatePromptDialog
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
             val systemDark = isSystemInDarkTheme()
             var dark by remember { mutableStateOf(store.darkPref ?: systemDark) }
             var showHistory by rememberSaveable { mutableStateOf(false) }
+            var showCalendar by rememberSaveable { mutableStateOf(false) }
             val view = LocalView.current
 
             SideEffect {
@@ -69,6 +71,9 @@ class MainActivity : ComponentActivity() {
                 if (showHistory) {
                     BackHandler { showHistory = false }
                     HistoryScreen(store = store, onBack = { showHistory = false })
+                } else if (showCalendar) {
+                    BackHandler { showCalendar = false }
+                    CalendarScreen(store = store, onBack = { showCalendar = false })
                 } else {
                     HomeScreen(
                         store = store,
@@ -79,6 +84,7 @@ class MainActivity : ComponentActivity() {
                             store.setDark(dark)
                         },
                         onOpenHistory = { showHistory = true },
+                        onOpenCalendar = { showCalendar = true },
                     )
                 }
 
