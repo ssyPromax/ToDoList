@@ -23,6 +23,9 @@ object NotificationScheduler {
 
     private const val SCHEDULE_PREFS = "notify_scheduled"
     private const val KEY_CODES = "codes"
+    private const val KEY_NEXT_AT = "next_at"
+    private const val KEY_COUNT = "count"
+    private const val KEY_EXACT = "exact"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -51,6 +54,11 @@ object NotificationScheduler {
             alarmManager.cancel(reminderIntent(appContext, code, 0L, 0L))
         }
         schedulePrefs.edit().putStringSet(KEY_CODES, emptySet()).apply()
+        val infoEditor = schedulePrefs.edit()
+            .putLong(KEY_NEXT_AT, 0L)
+            .putInt(KEY_COUNT, 0)
+            .putBoolean(KEY_EXACT, false)
+        infoEditor.apply()
 
         if (!prefs.enabled) return
 
@@ -61,6 +69,9 @@ object NotificationScheduler {
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val codes = mutableSetOf<String>()
+        var earliest = Long.MAX_VALUE
+        var scheduledCount = 0
+        var usedExact = false
 
         todos.forEach { todo ->
             if (todo.done) return@forEach
@@ -84,6 +95,7 @@ object NotificationScheduler {
                             triggerAt,
                             pending,
                         )
+                        usedExact = true
                     } else {
                         alarmManager.setWindow(
                             AlarmManager.RTC_WAKEUP,
@@ -93,15 +105,69 @@ object NotificationScheduler {
                         )
                     }
                     codes.add(code.toString())
+                    scheduledCount += 1
+                    if (triggerAt < earliest) earliest = triggerAt
                 } catch (e: SecurityException) {
                     // 没有精确闹钟权限时退化为普通闹钟
                     alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
                     codes.add(code.toString())
+                    scheduledCount += 1
+                    if (triggerAt < earliest) earliest = triggerAt
                 }
             }
         }
 
-        schedulePrefs.edit().putStringSet(KEY_CODES, codes).apply()
+        schedulePrefs.edit()
+            .putStringSet(KEY_CODES, codes)
+            .putLong(KEY_NEXT_AT, if (earliest == Long.MAX_VALUE) 0L else earliest)
+            .putInt(KEY_COUNT, scheduledCount)
+            .putBoolean(KEY_EXACT, usedExact)
+            .apply()
+    }
+
+    /** 最近一次 sync 的结果，用于设置页显示「下一条提醒 / 已排程条数」。 */
+    data class ScheduleInfo(val nextAt: Long, val count: Int, val exact: Boolean)
+
+    fun scheduleInfo(context: Context): ScheduleInfo {
+        val prefs = context.applicationContext
+            .getSharedPreferences(SCHEDULE_PREFS, Context.MODE_PRIVATE)
+        return ScheduleInfo(
+            nextAt = prefs.getLong(KEY_NEXT_AT, 0L),
+            count = prefs.getInt(KEY_COUNT, 0),
+            exact = prefs.getBoolean(KEY_EXACT, false),
+        )
+    }
+
+    /** 10 秒后走同一条通道弹测试通知，用来确认权限/通道/闹钟都正常。 */
+    fun scheduleTestReminder(context: Context) {
+        val appContext = context.applicationContext
+        val alarmManager = appContext.getSystemService(AlarmManager::class.java) ?: return
+        ensureChannel(appContext)
+        val intent = Intent(appContext, TestReminderReceiver::class.java).apply {
+            data = Uri.parse("list://test-reminder/99001")
+        }
+        val pending = PendingIntent.getBroadcast(
+            appContext,
+            99001,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val triggerAt = System.currentTimeMillis() + 10_000L
+        val canExact = RomSettings.canScheduleExactAlarms(appContext)
+        try {
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            } else {
+                alarmManager.setWindow(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    2L * 60 * 1000,
+                    pending,
+                )
+            }
+        } catch (e: SecurityException) {
+            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        }
     }
 
     /** 取消某条事项的全部提醒（删除/完成时无需单独调用，sync 会全量重排）。 */

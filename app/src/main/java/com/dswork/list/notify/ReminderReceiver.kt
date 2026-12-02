@@ -37,14 +37,19 @@ class ReminderReceiver : BroadcastReceiver() {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         NotificationScheduler.ensureChannel(context)
 
+        // 闹钟可能被系统推迟，这里按「现在距离截止还有多久」算，避免提示错误。
+        val dueAt = todo.date
+            .atTime(todo.minutes / 60, todo.minutes % 60)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        val remaining = dueAt - System.currentTimeMillis()
         val head = when {
-            offsetMillis >= NotificationPrefs.HOUR_MS &&
-                offsetMillis % NotificationPrefs.HOUR_MS == 0L ->
-                "还有 ${offsetMillis / NotificationPrefs.HOUR_MS} 小时"
-            offsetMillis >= NotificationPrefs.MINUTE_MS &&
-                offsetMillis % NotificationPrefs.MINUTE_MS == 0L ->
-                "还有 ${offsetMillis / NotificationPrefs.MINUTE_MS} 分钟"
-            else -> "即将开始"
+            remaining <= 0L -> "已到时间"
+            remaining < NotificationPrefs.MINUTE_MS -> "即将开始"
+            remaining < NotificationPrefs.HOUR_MS ->
+                "还有 ${remaining / NotificationPrefs.MINUTE_MS} 分钟"
+            else -> "还有 ${(remaining + NotificationPrefs.HOUR_MS - 1) / NotificationPrefs.HOUR_MS} 小时"
         }
 
         val openApp = Intent(context, MainActivity::class.java).apply {

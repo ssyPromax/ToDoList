@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -32,7 +34,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.dswork.list.data.NotificationPrefs
+import com.dswork.list.notify.NotificationScheduler
+import com.dswork.list.notify.RomSettings
 import com.dswork.list.ui.theme.LocalListPalette
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 /**
@@ -50,6 +57,7 @@ fun NotificationSettingsDialog(
     val context = LocalContext.current
     var permissionDenied by remember { mutableStateOf(false) }
     var editingCustomHours by remember { mutableStateOf(false) }
+    var testScheduled by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -97,7 +105,7 @@ fun NotificationSettingsDialog(
             )
         },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 SettingSwitchRow(
                     title = "开启通知",
                     subtitle = "仅提醒未完成的事项",
@@ -181,6 +189,87 @@ fun NotificationSettingsDialog(
                         text = "收不到提醒时点这里：开启自启动、允许后台运行、检查通知权限",
                         fontSize = 11.5.sp,
                         color = palette.textSecondary,
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "提醒可靠性",
+                    fontSize = 12.sp,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+                val scheduleInfo = NotificationScheduler.scheduleInfo(context)
+                val nextText = if (scheduleInfo.nextAt > 0L) {
+                    Instant.ofEpochMilli(scheduleInfo.nextAt)
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDateTime()
+                        .format(DateTimeFormatter.ofPattern("M月d日 HH:mm"))
+                } else {
+                    "暂无（提醒关着或没有未完成事项）"
+                }
+                Text(
+                    text = "下一条提醒：$nextText · 已排 ${scheduleInfo.count} 条",
+                    fontSize = 11.5.sp,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+                Text(
+                    text = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        "精确闹钟：系统无需额外授权"
+                    } else if (RomSettings.canScheduleExactAlarms(context)) {
+                        "精确闹钟：已允许"
+                    } else {
+                        "精确闹钟：未允许，提醒可能被推迟"
+                    },
+                    fontSize = 11.5.sp,
+                    color = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        !RomSettings.canScheduleExactAlarms(context)
+                    ) palette.danger else palette.textSecondary,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    !RomSettings.canScheduleExactAlarms(context)
+                ) {
+                    TextButton(onClick = { RomSettings.openExactAlarmSettings(context) }) {
+                        Text("去允许精确闹钟", fontSize = 12.sp, color = palette.accent)
+                    }
+                }
+                if (!RomSettings.isIgnoringBatteryOptimizations(context)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "电池优化：未忽略，省电模式会推迟",
+                            fontSize = 11.5.sp,
+                            color = palette.danger,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            RomSettings.requestIgnoreBatteryOptimizations(context)
+                        }) {
+                            Text("去忽略", fontSize = 12.sp, color = palette.accent)
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "电池优化：已忽略",
+                        fontSize = 11.5.sp,
+                        color = palette.textSecondary,
+                        modifier = Modifier.padding(vertical = 2.dp),
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        NotificationScheduler.scheduleTestReminder(context)
+                        testScheduled = true
+                    },
+                ) {
+                    Text("发送测试提醒（10 秒后）", fontSize = 12.sp, color = palette.accent)
+                }
+                if (testScheduled) {
+                    Text(
+                        text = "已安排，10 秒内会收到一条测试通知；收不到就检查通知权限和系统限制。",
+                        fontSize = 11.5.sp,
+                        color = palette.accent,
                     )
                 }
                 if (permissionDenied) {

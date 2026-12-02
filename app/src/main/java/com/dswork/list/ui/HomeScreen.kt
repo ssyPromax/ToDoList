@@ -86,7 +86,6 @@ fun HomeScreen(
     notifications: NotificationPrefs,
     dark: Boolean,
     onToggleTheme: () -> Unit,
-    onOpenHistory: () -> Unit,
     onOpenCalendar: () -> Unit,
 ) {
     val palette = LocalListPalette.current
@@ -139,7 +138,6 @@ fun HomeScreen(
                 dark = dark,
                 onToggleTheme = onToggleTheme,
                 onOpenNotifications = { notifyOpen = true },
-                onOpenHistory = onOpenHistory,
                 onOpenAbout = { aboutOpen = true },
             )
 
@@ -315,7 +313,6 @@ private fun Header(
     dark: Boolean,
     onToggleTheme: () -> Unit,
     onOpenNotifications: () -> Unit,
-    onOpenHistory: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
     val palette = LocalListPalette.current
@@ -358,12 +355,12 @@ private fun Header(
                 modifier = Modifier.size(22.dp),
             )
         }
-        MoreMenu(onOpenHistory = onOpenHistory, onOpenAbout = onOpenAbout)
+        MoreMenu(onOpenAbout = onOpenAbout)
     }
 }
 
 @Composable
-private fun MoreMenu(onOpenHistory: () -> Unit, onOpenAbout: () -> Unit) {
+private fun MoreMenu(onOpenAbout: () -> Unit) {
     val palette = LocalListPalette.current
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -380,15 +377,7 @@ private fun MoreMenu(onOpenHistory: () -> Unit, onOpenAbout: () -> Unit) {
             onDismissRequest = { expanded = false },
             containerColor = palette.card,
         ) {
-            DropdownMenuItem(
-                text = {
-                    Text("历史日程", fontSize = 15.sp, color = palette.textPrimary)
-                },
-                onClick = {
-                    expanded = false
-                    onOpenHistory()
-                },
-            )
+
             DropdownMenuItem(
                 text = {
                     Text("关于", fontSize = 15.sp, color = palette.textPrimary)
