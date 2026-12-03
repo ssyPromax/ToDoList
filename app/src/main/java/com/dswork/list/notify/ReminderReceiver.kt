@@ -45,6 +45,7 @@ class ReminderReceiver : BroadcastReceiver() {
             .toEpochMilli()
         val remaining = dueAt - System.currentTimeMillis()
         val head = when {
+            offsetMillis == 0L -> "到时间了"
             remaining <= 0L -> "已到时间"
             remaining < NotificationPrefs.MINUTE_MS -> "即将开始"
             remaining < NotificationPrefs.HOUR_MS ->

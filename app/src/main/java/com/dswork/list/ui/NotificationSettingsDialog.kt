@@ -156,6 +156,12 @@ fun NotificationSettingsDialog(
                         },
                         onTitleClick = { editingCustomHours = true },
                     )
+                    Text(
+                        text = "事项到时间时会再提醒一次（不受上面三个开关影响）",
+                        fontSize = 11.5.sp,
+                        color = palette.textSecondary,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
                 Spacer(Modifier.height(14.dp))
                 Column {

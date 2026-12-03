@@ -26,6 +26,7 @@ object NotificationScheduler {
     private const val KEY_NEXT_AT = "next_at"
     private const val KEY_COUNT = "count"
     private const val KEY_EXACT = "exact"
+    private const val DUE_REMINDER_INDEX = 3
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -63,8 +64,8 @@ object NotificationScheduler {
         if (!prefs.enabled) return
 
         ensureChannel(appContext)
+        // 提前量可以全关，但「到点提醒」仍要排，所以这里不提前 return
         val offsets = prefs.enabledOffsets
-        if (offsets.isEmpty()) return
 
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
@@ -86,33 +87,31 @@ object NotificationScheduler {
                 if (triggerAt <= now + 5_000) return@forEachIndexed
                 val code = codeFor(todo.id, index)
                 val pending = reminderIntent(appContext, code, todo.id, offset)
-                try {
-                    val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                if (scheduleAt(appContext, alarmManager, triggerAt, pending)) {
+                    codes.add(code.toString())
+                    scheduledCount += 1
+                    if (triggerAt < earliest) earliest = triggerAt
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                         alarmManager.canScheduleExactAlarms()
-                    if (canExact) {
-                        alarmManager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            triggerAt,
-                            pending,
-                        )
+                    ) {
                         usedExact = true
-                    } else {
-                        alarmManager.setWindow(
-                            AlarmManager.RTC_WAKEUP,
-                            triggerAt,
-                            10L * 60 * 1000,
-                            pending,
-                        )
                     }
-                    codes.add(code.toString())
+                }
+            }
+
+            // 到点提醒：事项到时间时再响一次，不受上面三个提前量开关影响
+            if (dueMillis > now + 5_000) {
+                val dueCode = codeFor(todo.id, DUE_REMINDER_INDEX)
+                val pending = reminderIntent(appContext, dueCode, todo.id, 0L)
+                if (scheduleAt(appContext, alarmManager, dueMillis, pending)) {
+                    codes.add(dueCode.toString())
                     scheduledCount += 1
-                    if (triggerAt < earliest) earliest = triggerAt
-                } catch (e: SecurityException) {
-                    // 没有精确闹钟权限时退化为普通闹钟
-                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-                    codes.add(code.toString())
-                    scheduledCount += 1
-                    if (triggerAt < earliest) earliest = triggerAt
+                    if (dueMillis < earliest) earliest = dueMillis
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        alarmManager.canScheduleExactAlarms()
+                    ) {
+                        usedExact = true
+                    }
                 }
             }
         }
@@ -180,6 +179,37 @@ object NotificationScheduler {
             alarmManager.cancel(reminderIntent(appContext, code, 0L, 0L))
         }
         schedulePrefs.edit().putStringSet(KEY_CODES, emptySet()).apply()
+    }
+
+    /** 排一个闹钟；有精确权限用精确闹钟，否则退化为窗口/普通闹钟。 */
+    private fun scheduleAt(
+        context: Context,
+        alarmManager: AlarmManager,
+        triggerAt: Long,
+        pending: PendingIntent,
+    ): Boolean {
+        return try {
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                alarmManager.canScheduleExactAlarms()
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    pending,
+                )
+            } else {
+                alarmManager.setWindow(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    10L * 60 * 1000,
+                    pending,
+                )
+            }
+            true
+        } catch (e: SecurityException) {
+            runCatching { alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending) }
+                .isSuccess
+        }
     }
 
     private fun codeFor(todoId: Long, offsetIndex: Int): Int =

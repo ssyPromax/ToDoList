@@ -37,8 +37,8 @@ android {
         applicationId = "com.dswork.list"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.6.2"
+        versionCode = 15
+        versionName = "1.6.3"
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
     }
 
